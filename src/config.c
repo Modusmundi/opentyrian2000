@@ -793,6 +793,10 @@ void loadSaves(void)
 
 		fileClose(&file);
 
+		invalid |= !decryptSaveData(data);
+
+		// The fork exits before reading the T2K block if the save is short or fails its checksum,
+		// so the block is only parsed from a fully read, valid save.
 		if (!invalid)
 		{
 			MemReader reader = { t2kData, sizeof t2kData, false };
@@ -823,8 +827,6 @@ void loadSaves(void)
 
 			assert(reader.size == 0 && !reader.error);
 		}
-
-		invalid |= !decryptSaveData(data);
 
 		MemReader reader = { data, sizeof data, false };
 
