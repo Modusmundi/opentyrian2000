@@ -205,30 +205,30 @@ static void determineUserDirPath(void)
 	const char *appData = getenv("APPDATA");
 	if (appData != NULL)
 	{
-		userDirPathLen = strlen(appData) + strlen("/OpenTyrian");
+		userDirPathLen = strlen(appData) + strlen("/OpenTyrian2000");
 		size_t userDirPathSize = userDirPathLen + 1;
 		userDirPath = malloc(userDirPathSize);
-		snprintf(userDirPath, userDirPathSize, "%s/OpenTyrian", appData);
+		snprintf(userDirPath, userDirPathSize, "%s/OpenTyrian2000", appData);
 		return;
 	}
 #else
 	const char *xdgConfigHome = getenv("XDG_CONFIG_HOME");
 	if (xdgConfigHome != NULL)
 	{
-		userDirPathLen = strlen(xdgConfigHome) + strlen("/opentyrian");
+		userDirPathLen = strlen(xdgConfigHome) + strlen("/opentyrian2000");
 		size_t userDirPathSize = userDirPathLen + 1;
 		userDirPath = malloc(userDirPathSize);
-		snprintf(userDirPath, userDirPathSize, "%s/opentyrian", xdgConfigHome);
+		snprintf(userDirPath, userDirPathSize, "%s/opentyrian2000", xdgConfigHome);
 		return;
 	}
 
 	const char *home = getenv("HOME");
 	if (home != NULL)
 	{
-		userDirPathLen = strlen(home) + strlen("/.config/opentyrian");
+		userDirPathLen = strlen(home) + strlen("/.config/opentyrian2000");
 		size_t userDirPathSize = userDirPathLen + 1;
 		userDirPath = malloc(userDirPathSize);
-		snprintf(userDirPath, userDirPathSize, "%s/.config/opentyrian", home);
+		snprintf(userDirPath, userDirPathSize, "%s/.config/opentyrian2000", home);
 		return;
 	}
 #endif

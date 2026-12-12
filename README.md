@@ -1,8 +1,10 @@
-# OpenTyrian
+# OpenTyrian2000
 
-<img src="linux/icons/tyrian-128.png" width="128" height="128" align="right" alt="OpenTyrian icon">
+<img src="linux/icons/tyrian2000-128.png" width="128" height="128" align="right" alt="OpenTyrian2000 icon">
 
-OpenTyrian is an open-source port of the DOS game Tyrian.
+OpenTyrian2000 is an open-source port of the DOS game Tyrian. It is a fork of
+OpenTyrian, with the end goal being to replicate the experience of Tyrian 2000
+as closely as possible.
 
 Tyrian is an arcade-style vertical scrolling shooter.  The story is set
 in 20,031 where you play as Trent Hawkins, a skilled fighter-pilot employed
@@ -35,18 +37,18 @@ Configuration and saved game files are kept in one of the following locations:
 
 | Platform | Location |
 |---|---|
-| Windows | `%APPDATA%\OpenTyrian` |
-| macOS / Linux | `$XDG_CONFIG_HOME/opentyrian` or `~/.config/opentyrian` |
+| Windows | `%APPDATA%\OpenTyrian2000` |
+| macOS / Linux | `$XDG_CONFIG_HOME/opentyrian2000` or `~/.config/opentyrian2000` |
 
 On Windows and Linux, if `opentyrian.cfg` exists in the same directory as the
 executable, the configuration and saved game files will be stored there instead.
 
 ## Game Data
 
-If you download a release build of OpenTyrian, the freeware Tyrian 2.1 data
-files are included and do not need to be downloaded separately.
+OpenTyrian2000 requires the Tyrian 2000 data files, which have been released
+as freeware.
 
-Otherwise, download [Tyrian v2.1](https://camanis.net/tyrian/tyrian21.zip) and
+Download [Tyrian 2000](https://www.camanis.net/tyrian/tyrian2000.zip) and
 extract the archive so that the files (with lowercase filenames) are in one of
 the following locations, searched in order:
 
@@ -54,7 +56,7 @@ the following locations, searched in order:
 2. a `data` directory next to the executable (inside `Contents/Resources`
    for the macOS app)
 3. the system directory the build was configured with
-   (`/usr/local/share/games/tyrian` by default; `C:\TYRIAN` on Windows)
+   (`/usr/local/share/games/opentyrian2000` by default; `C:\TYRIAN` on Windows)
 4. the current directory
 
 ## Building
@@ -84,18 +86,27 @@ A Visual Studio solution is provided in `visualc/`.
 
 ## Network Multiplayer
 
-Currently OpenTyrian does not have an arena; as such, networked games must be
-initiated manually via the command line simultaneously by both players.
+Currently OpenTyrian2000 does not have an arena; as such, networked games must
+be initiated manually via the command line simultaneously by both players.
 
-    opentyrian --net HOSTNAME --net-player-name NAME --net-player-number NUMBER
+    opentyrian2000 --net HOSTNAME --net-player-name NAME --net-player-number NUM
 
-where `HOSTNAME` is the IP address of your opponent, `NUMBER` is either 1 or 2
+where `HOSTNAME` is the IP address of your opponent, `NUM` is either 1 or 2
 depending on which ship you intend to pilot, and `NAME` is your alias.
 
-OpenTyrian uses UDP port 1333 for multiplayer, but in most cases players will
-not need to open any ports because OpenTyrian makes use of UDP hole punching.
+OpenTyrian2000 uses UDP port 1333 for multiplayer, but in most cases players
+will not need to open any ports because OpenTyrian2000 makes use of UDP hole
+punching.
+
+Note that Network play has not been tested for OpenTyrian2000.
 
 ## Links
+
+For OpenTyrian2000:
+
+- project: <https://github.com/KScl/opentyrian2000>
+
+For OpenTyrian:
 
 - project: <https://github.com/opentyrian/opentyrian>
 - irc:     <ircs://irc.oftc.net/#opentyrian>

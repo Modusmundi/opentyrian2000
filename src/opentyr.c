@@ -58,7 +58,7 @@
 #include <string.h>
 #include <time.h>
 
-const char *opentyrian_str = "OpenTyrian";
+const char *opentyrian_str = "OpenTyrian2000";
 const char *opentyrian_version = OPENTYRIAN_VERSION;
 
 static size_t getDisplayPickerItemsCount(void)
@@ -760,6 +760,7 @@ int main(int argc, char *argv[])
 	logInfo("Welcome to... >> %s %s <<", opentyrian_str, opentyrian_version);
 	logInfo("%s", "");
 	logInfo("Copyright (C) The OpenTyrian Development Team");
+	logInfo("Copyright (C) 2022 Kaito Sinclaire");
 	logInfo("%s", "");
 	logInfo("This program comes with ABSOLUTELY NO WARRANTY.");
 	logInfo("This is free software, and you are welcome to redistribute it");
@@ -775,7 +776,6 @@ int main(int argc, char *argv[])
 	atexit(SDL_Quit);
 
 	loadConfiguration();
-	loadSaves();
 
 	xmas = xmas_time();  // arg handler may override
 
@@ -783,7 +783,7 @@ int main(int argc, char *argv[])
 
 	if (!findDataFiles())
 	{
-		logFatal("The Tyrian data files were not found.  OpenTyrian requires the Tyrian v2.0/v2.1 data files.");
+		logFatal("The Tyrian data files were not found.  OpenTyrian2000 requires the Tyrian " TYRIAN_VERSION " data files.");
 		return EXIT_FAILURE;
 	}
 
@@ -793,14 +793,15 @@ int main(int argc, char *argv[])
 
 	if (temp == 11)
 	{
-		logFatal("The Tyrian v1.0/v1.1 data files were found.  OpenTyrian requires the Tyrian v2.0/v2.1 data files.");
+		logFatal("The Tyrian v1.0/v1.1 data files were found.  OpenTyrian2000 requires the Tyrian " TYRIAN_VERSION " data files.");
 		return EXIT_FAILURE;
 	}
-	else if (temp == 13)
-	{
-		logFatal("The Tyrian 2000 data files were found.  OpenTyrian requires the Tyrian v2.0/v2.1 data files.");
-		return EXIT_FAILURE;
-	}
+
+	// Tyrian 2000 requires help text to be loaded before the saves,
+	// because the default high score names are stored in help text
+	JE_loadHelpText();
+
+	loadSaves();
 
 	JE_scanForEpisodes();
 
@@ -820,7 +821,7 @@ int main(int argc, char *argv[])
 	loadPals();
 	JE_loadMainShapeTables(xmas ? "tyrianc.shp" : "tyrian.shp");
 
-	if (xmas && !xmas_prompt())
+	if (xmas && !override_xmas && !xmas_prompt())
 	{
 		xmas = false;
 
@@ -847,8 +848,6 @@ int main(int argc, char *argv[])
 		logInfo("Game will be recorded.");
 
 	loadExtraShapes();  /*Editship*/
-
-	JE_loadHelpText();
 
 	if (isNetworkGame)
 	{

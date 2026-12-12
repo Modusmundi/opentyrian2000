@@ -34,6 +34,7 @@
 
 #define SAVE_FILES_SIZE (109 * SAVE_FILES_NUM)
 #define SAVE_FILE_SIZE (SAVE_FILES_SIZE + 100)
+#define T2K_HIGH_SCORES_SIZE (10 * 3 * (4 + 1 + 29 + 1) + 10 * 3 * (4 + 4 + 1 + 29 + 1))
 
 /* Configuration Load/Save handler */
 
@@ -54,6 +55,11 @@ const KeySettings defaultKeySettings =
 	SDL_SCANCODE_LALT,
 };
 
+const MouseSettings defaultMouseSettings =
+{
+	1, 4, 5
+};
+
 static const char *const keySettingNames[] =
 {
 	"up",
@@ -66,73 +72,24 @@ static const char *const keySettingNames[] =
 	"right sidekick",
 };
 
-static const char defaultHighScoreNames[34][23] = /* [1..34] of string [22] */
-{/*1P*/
-/*TYR*/   "The Prime Chair", /*13*/
-          "Transon Lohk",
-          "Javi Onukala",
-          "Mantori",
-          "Nortaneous",
-          "Dougan",
-          "Reid",
-          "General Zinglon",
-          "Late Gyges Phildren",
-          "Vykromod",
-          "Beppo",
-          "Borogar",
-          "ShipMaster Carlos",
-
-/*OTHER*/ "Jill", /*5*/
-          "Darcy",
-          "Jake Stone",
-          "Malvineous Havershim",
-          "Marta Louise Velasquez",
-
-/*JAZZ*/  "Jazz Jackrabbit", /*3*/
-          "Eva Earlong",
-          "Devan Shell",
-
-/*OMF*/   "Crystal Devroe", /*11*/
-          "Steffan Tommas",
-          "Milano Angston",
-          "Christian",
-          "Shirro",
-          "Jean-Paul",
-          "Ibrahim Hothe",
-          "Angel",
-          "Cossette Akira",
-          "Raven",
-          "Hans Kreissack",
-
-/*DARE*/  "Tyler", /*2*/
-          "Rennis the Rat Guard"
-};
-
-static const char defaultTeamNames[22][25] = /* [1..22] of string [24] */
+static const char *const mouseSettingNames[] =
 {
-	"Jackrabbits",
-	"Team Tyrian",
-	"The Elam Brothers",
-	"Dare to Dream Team",
-	"Pinball Freaks",
-	"Extreme Pinball Freaks",
-	"Team Vykromod",
-	"Epic All-Stars",
-	"Hans Keissack's WARriors",
-	"Team Overkill",
-	"Pied Pipers",
-	"Gencore Growlers",
-	"Microsol Masters",
-	"Beta Warriors",
-	"Team Loco",
-	"The Shellians",
-	"Jungle Jills",
-	"Murderous Malvineous",
-	"The Traffic Department",
-	"Clan Mikal",
-	"Clan Patrok",
-	"Carlos' Crawlers"
+	"left mouse",
+	"right mouse",
+	"middle mouse",
 };
+
+static const char *const mouseSettingValues[] =
+{
+	"fire main weapon",
+	"fire left sidekick",
+	"fire right sidekick",
+	"fire both sidekicks",
+	"change rear mode",
+};
+
+char defaultHighScoreNames[39][23]; /* [1..39] of string [22] */
+char defaultTeamNames[10][25]; /* [1..22] of string [24] */
 
 static const JE_EditorItemAvailType initialEditorItemAvail =  // FKA initialItemAvail
 {
@@ -168,6 +125,9 @@ JE_boolean gameHasRepeated;  // can only get highscore on first play-through
 JE_shortint difficultyLevel, oldDifficultyLevel,
             initialDifficulty;  // can only get highscore on initial episode
 
+/* Timed Battle */
+JE_byte timeBattleSelection;
+
 /* Player Stuff */
 uint    power, lastPower, powerAdd;
 JE_byte shieldWait, shieldT;
@@ -182,6 +142,9 @@ JE_byte mainLevel, nextLevel, saveLevel;   /*Current Level #*/
 /* Keyboard Junk */
 KeySettings keySettings;
 
+/* Mouse settings */
+MouseSettings mouseSettings;
+
 /* Configuration */
 JE_shortint levelFilter, levelFilterNew, levelBrightness, levelBrightnessChg;
 JE_boolean  filtrationAvail, filterActive, filterFade, filterFadeStart;
@@ -192,7 +155,7 @@ JE_boolean galagaMode;
 
 JE_boolean extraGame;
 
-JE_boolean twoPlayerMode, twoPlayerLinked, onePlayerAction, superTyrian;
+JE_boolean twoPlayerMode, twoPlayerLinked, onePlayerAction, timedBattleMode, superTyrian;
 JE_boolean trentWin = false;
 JE_byte    superArcadeMode;
 
@@ -222,6 +185,8 @@ JE_byte    processorType;  /* 1=386 2=486 3=Pentium Hyper */
 
 JE_SaveFilesType saveFiles; /*array[1..saveLevelnum] of savefiletype;*/
 
+T2KHighScoreType t2kHighScores[20][3];
+
 JE_EditorItemAvailType editorItemAvail;
 
 JE_word editorLevel;   /*Initial value 800*/
@@ -234,7 +199,7 @@ static Uint8 jConfigure = 0;  // FKA NortSong.jConfigure
 static Uint8 midiPort = 0;  // FKA NortSong.midiPort
 static Uint8 soundEffects = 0;  // FKA NortSong.soundEffects
 static Uint8 versionNum;   /* SW 1.0 and SW/Reg 1.1 = 0 or 1
-                            * EA 1.2 = 2 */
+                            * EA 1.2 = 2        T2K = 3*/
 static const Uint8 defaultJoyButtonAssign[4] = { 1, 4, 5, 5 };  // FKA Joystick.defaultJoyButtonAssign
 static Uint8 joyButtonAssign[4] = { 0 };  // FKA Joystick.joyButtonAssign
 static Uint8 inputDevice1 = 0;
@@ -250,6 +215,7 @@ static void loadOpenTyrianConfig(void)
 	fullscreen_display = -1;
 	set_scaler_by_name("Scale2x");
 	memcpy(keySettings, defaultKeySettings, sizeof(keySettings));
+	memcpy(mouseSettings, defaultMouseSettings, sizeof(mouseSettings));
 	
 	Config *config = &opentyrian_config;
 
@@ -304,6 +270,26 @@ static void loadOpenTyrianConfig(void)
 			}
 		}
 	}
+
+	section = config_find_section(config, "mouse", NULL);
+	if (section != NULL)
+	{
+		for (size_t i = 0; i < COUNTOF(mouseSettings); ++i)
+		{
+			const char *mouseValue;
+			if (config_get_string_option(section, mouseSettingNames[i], &mouseValue))
+			{
+				for (size_t val = 1; val <= COUNTOF(mouseSettingValues); ++val)
+				{
+					if (strcmp(mouseValue, mouseSettingValues[val - 1]))
+						continue;
+
+					mouseSettings[i] = val;
+					break;
+				}
+			}
+		}
+	}
 }
 
 static void saveOpenTyrianConfig(void)
@@ -333,6 +319,14 @@ static void saveOpenTyrianConfig(void)
 			keyName = NULL;
 		config_set_string_option(section, keySettingNames[i], keyName);
 	}
+
+	// Tyrian 2000 doesn't save mouse settings, so we do it ourselves
+	section = config_find_or_add_section(config, "mouse", NULL);
+	if (section == NULL)
+		exit(EXIT_FAILURE);  // out of memory
+	
+	for (size_t i = 0; i < COUNTOF(mouseSettings); ++i)
+		config_set_string_option(section, mouseSettingNames[i], mouseSettingValues[mouseSettings[i] - 1]);
 
 	File file = userFileOpen(opentyrianConfigFilename, "w");
 	if (file.error)
@@ -452,6 +446,7 @@ void JE_loadGame(JE_byte slot)
 	twoPlayerMode = false;
 	extraGame = false;
 	galagaMode = false;
+	timedBattleMode = false;
 
 	initialDifficulty = saveFiles[slot-1].initialDifficulty;
 	gameHasRepeated   = saveFiles[slot-1].gameHasRepeated;
@@ -466,7 +461,7 @@ void JE_loadGame(JE_byte slot)
 		superTyrian = true;
 	if (superArcadeMode != SA_NONE)
 		onePlayerAction = true;
-	if (superArcadeMode > SA_NORTSHIPZ)
+	if (superArcadeMode > SA_LASTSHIP)
 		superArcadeMode = SA_NONE;
 	
 	if (twoPlayerMode)
@@ -679,7 +674,7 @@ void loadConfiguration(void)
 		if (jConfigure == 0)
 			jConfigure = 1;
 		// Game resets version number; ShipEdit doesn't.
-		versionNum = 2;
+		versionNum = 3;
 
 		if (tyrMusicVolume > 255)
 			tyrMusicVolume = 255;
@@ -695,7 +690,7 @@ void loadConfiguration(void)
 		gameSpeed = 4;
 		inputDevice_ = 0;
 		jConfigure = 0;
-		versionNum = 2;
+		versionNum = 3;
 		processorType = 3;
 		midiPort = 1;
 		soundEffects = 1;
@@ -716,8 +711,15 @@ void loadConfiguration(void)
 	JE_initProcessorType();
 }
 
+// Don't save if the configuration and saves were never loaded.
+bool configuration_loaded = false;
+
 void saveConfiguration(void)
 {
+	// Don't save nothing
+	if (!configuration_loaded)
+		return;
+
 	Uint8 data[28];
 
 	MemWriter writer = { data, sizeof data, false };
@@ -780,12 +782,47 @@ void loadSaves(void)
 		Uint8 data[SAVE_FILE_SIZE + 4];
 		fileReadExactly(&file, data, sizeof data);
 
+		// T2K High Scores are unencrypted after the save data
+		Uint8 t2kData[T2K_HIGH_SCORES_SIZE];
+		fileReadExactly(&file, t2kData, sizeof t2kData);
+
 		invalid |= file.error;
 
 		if (file.error)
 			logError("Failed to read from '%s': %s", tyrianSaveFilename, fileGetError(&file));
 
 		fileClose(&file);
+
+		if (!invalid)
+		{
+			MemReader reader = { t2kData, sizeof t2kData, false };
+
+			for (size_t z = 0; z < 10; ++z)
+			{
+				for (size_t y = 0; y < 3; ++y)
+				{
+					t2kHighScores[z][y].score = memReadS32(&reader);
+					Uint8 len = memReadU8(&reader);
+					memReadCharArray(&reader, t2kHighScores[z][y].playerName, 29);
+					t2kHighScores[z][y].playerName[len] = '\0';
+					t2kHighScores[z][y].difficulty = memReadU8(&reader);
+				}
+			}
+			for (size_t z = 10; z < 20; ++z)
+			{
+				for (size_t y = 0; y < 3; ++y)
+				{
+					t2kHighScores[z][y].score = memReadS32(&reader);
+					memReaderSkip(&reader, 4);  // Unknown long int that seems to have no effect
+					Uint8 len = memReadU8(&reader);
+					memReadCharArray(&reader, t2kHighScores[z][y].playerName, 29);
+					t2kHighScores[z][y].playerName[len] = '\0';
+					t2kHighScores[z][y].difficulty = memReadU8(&reader);
+				}
+			}
+
+			assert(reader.size == 0 && !reader.error);
+		}
 
 		invalid |= !decryptSaveData(data);
 
@@ -860,13 +897,41 @@ void loadSaves(void)
 		memcpy(editorItemAvail, initialEditorItemAvail, sizeof(editorItemAvail));
 
 		editorLevel = 800;
+
+		for (size_t z = 0; z < 10; ++z)
+		{
+			for (size_t y = 0; y < 3; ++y)
+			{
+				// Timed Battle scores
+				t2kHighScores[z][y].score = ((mt_rand() % 50) + 1) * 100;
+				strcpy(t2kHighScores[z][y].playerName, defaultHighScoreNames[mt_rand() % COUNTOF(defaultHighScoreNames)]);
+			}
+		}
+		for (size_t z = 10; z < 20; ++z)
+		{
+			for (size_t y = 0; y < 3; ++y)
+			{
+				// Main Game scores
+				t2kHighScores[z][y].score = ((mt_rand() % 20) + 1) * 1000;
+				if (z & 1)
+					strcpy(t2kHighScores[z][y].playerName, defaultTeamNames[mt_rand() % COUNTOF(defaultTeamNames)]);
+				else
+					strcpy(t2kHighScores[z][y].playerName, defaultHighScoreNames[mt_rand() % COUNTOF(defaultHighScoreNames)]);
+			}
+		}
 	}
+
+	configuration_loaded = true;
 }
 
 static void encryptSaveData(Uint8 *data);
 
 void saveSaves(void)
 {
+	// Don't save nothing
+	if (!configuration_loaded)
+		return;
+
 	Uint8 data[SAVE_FILE_SIZE + 4];
 
 	MemWriter writer = { data, sizeof data, false };
@@ -907,6 +972,35 @@ void saveSaves(void)
 
 	encryptSaveData(data);
 
+	// T2K High Scores are unencrypted after the save data
+	Uint8 t2kData[T2K_HIGH_SCORES_SIZE];
+
+	MemWriter t2kWriter = { t2kData, sizeof t2kData, false };
+
+	for (size_t z = 0; z < 10; ++z)
+	{
+		for (size_t y = 0; y < 3; ++y)
+		{
+			memWriteS32(&t2kWriter,       t2kHighScores[z][y].score);
+			memWriteU8(&t2kWriter,        strlen(t2kHighScores[z][y].playerName));
+			memWriteCharArray(&t2kWriter, t2kHighScores[z][y].playerName, 29);
+			memWriteU8(&t2kWriter,        t2kHighScores[z][y].difficulty);
+		}
+	}
+	for (size_t z = 10; z < 20; ++z)
+	{
+		for (size_t y = 0; y < 3; ++y)
+		{
+			memWriteS32(&t2kWriter,       t2kHighScores[z][y].score);
+			memWriteS32(&t2kWriter,       0x12345678);  // Unknown long int that seems to have no effect
+			memWriteU8(&t2kWriter,        strlen(t2kHighScores[z][y].playerName));
+			memWriteCharArray(&t2kWriter, t2kHighScores[z][y].playerName, 29);
+			memWriteU8(&t2kWriter,        t2kHighScores[z][y].difficulty);
+		}
+	}
+
+	assert(t2kWriter.size == 0 && !t2kWriter.error);
+
 	File file = userFileOpen(tyrianSaveFilename, "wb");
 	if (file.error)
 	{
@@ -915,6 +1009,7 @@ void saveSaves(void)
 	else
 	{
 		fileWrite(&file, data, sizeof data);
+		fileWrite(&file, t2kData, sizeof t2kData);
 		fileFlush(&file);
 
 		if (file.error)

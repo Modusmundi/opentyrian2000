@@ -5,7 +5,7 @@ ifneq ($(filter Msys Cygwin, $(shell uname -o)), )
     TYRIAN_DIR = C:\\TYRIAN
 else
     PLATFORM := UNIX
-    TYRIAN_DIR = $(gamesdir)/tyrian
+    TYRIAN_DIR = $(gamesdir)/opentyrian2000
 endif
 
 # true, false, or auto (true if pkg-config can find SDL2_net)
@@ -33,7 +33,7 @@ exec_prefix ?= $(prefix)
 bindir ?= $(exec_prefix)/bin
 datarootdir ?= $(prefix)/share
 datadir ?= $(datarootdir)
-docdir ?= $(datarootdir)/doc/opentyrian
+docdir ?= $(datarootdir)/doc/opentyrian2000
 mandir ?= $(datarootdir)/man
 man6dir ?= $(mandir)/man6
 man6ext ?= .6
@@ -46,10 +46,10 @@ gamesdir ?= $(datadir)/games
 
 ###
 
-TARGET := opentyrian
+TARGET := opentyrian2000
 RES :=
 ifeq ($(PLATFORM), WIN32)
-    TARGET := opentyrian.exe
+    TARGET := opentyrian2000.exe
     # The icon, from the same resource script the Visual Studio build uses.
     RES := obj/resources.o
 endif
@@ -146,25 +146,25 @@ installdirs :
 install : $(TARGET) installdirs
 	$(INSTALL_PROGRAM) $(TARGET) $(DESTDIR)$(bindir)/
 	$(INSTALL_DATA) README.md $(DESTDIR)$(docdir)/
-	$(INSTALL_DATA) linux/man/opentyrian.6 $(DESTDIR)$(man6dir)/opentyrian$(man6ext)
-	$(INSTALL_DATA) linux/opentyrian.desktop $(DESTDIR)$(desktopdir)/
-	$(INSTALL_DATA) linux/icons/tyrian-22.png $(DESTDIR)$(icondir)/hicolor/22x22/apps/opentyrian.png
-	$(INSTALL_DATA) linux/icons/tyrian-24.png $(DESTDIR)$(icondir)/hicolor/24x24/apps/opentyrian.png
-	$(INSTALL_DATA) linux/icons/tyrian-32.png $(DESTDIR)$(icondir)/hicolor/32x32/apps/opentyrian.png
-	$(INSTALL_DATA) linux/icons/tyrian-48.png $(DESTDIR)$(icondir)/hicolor/48x48/apps/opentyrian.png
-	$(INSTALL_DATA) linux/icons/tyrian-128.png $(DESTDIR)$(icondir)/hicolor/128x128/apps/opentyrian.png
+	$(INSTALL_DATA) linux/man/opentyrian2000.6 $(DESTDIR)$(man6dir)/opentyrian2000$(man6ext)
+	$(INSTALL_DATA) linux/opentyrian2000.desktop $(DESTDIR)$(desktopdir)/
+	$(INSTALL_DATA) linux/icons/tyrian2000-22.png $(DESTDIR)$(icondir)/hicolor/22x22/apps/opentyrian2000.png
+	$(INSTALL_DATA) linux/icons/tyrian2000-24.png $(DESTDIR)$(icondir)/hicolor/24x24/apps/opentyrian2000.png
+	$(INSTALL_DATA) linux/icons/tyrian2000-32.png $(DESTDIR)$(icondir)/hicolor/32x32/apps/opentyrian2000.png
+	$(INSTALL_DATA) linux/icons/tyrian2000-48.png $(DESTDIR)$(icondir)/hicolor/48x48/apps/opentyrian2000.png
+	$(INSTALL_DATA) linux/icons/tyrian2000-128.png $(DESTDIR)$(icondir)/hicolor/128x128/apps/opentyrian2000.png
 
 .PHONY : uninstall
 uninstall :
 	rm -f $(DESTDIR)$(bindir)/$(TARGET)
 	rm -f $(DESTDIR)$(docdir)/README.md
-	rm -f $(DESTDIR)$(man6dir)/opentyrian$(man6ext)
-	rm -f $(DESTDIR)$(desktopdir)/opentyrian.desktop
-	rm -f $(DESTDIR)$(icondir)/hicolor/22x22/apps/opentyrian.png
-	rm -f $(DESTDIR)$(icondir)/hicolor/24x24/apps/opentyrian.png
-	rm -f $(DESTDIR)$(icondir)/hicolor/32x32/apps/opentyrian.png
-	rm -f $(DESTDIR)$(icondir)/hicolor/48x48/apps/opentyrian.png
-	rm -f $(DESTDIR)$(icondir)/hicolor/128x128/apps/opentyrian.png
+	rm -f $(DESTDIR)$(man6dir)/opentyrian2000$(man6ext)
+	rm -f $(DESTDIR)$(desktopdir)/opentyrian2000.desktop
+	rm -f $(DESTDIR)$(icondir)/hicolor/22x22/apps/opentyrian2000.png
+	rm -f $(DESTDIR)$(icondir)/hicolor/24x24/apps/opentyrian2000.png
+	rm -f $(DESTDIR)$(icondir)/hicolor/32x32/apps/opentyrian2000.png
+	rm -f $(DESTDIR)$(icondir)/hicolor/48x48/apps/opentyrian2000.png
+	rm -f $(DESTDIR)$(icondir)/hicolor/128x128/apps/opentyrian2000.png
 
 .PHONY : clean
 clean :
@@ -182,6 +182,6 @@ obj/%.o : src/%.c
 	@mkdir -p "$(dir $@)"
 	$(CC) $(ALL_CPPFLAGS) $(ALL_CFLAGS) -c -o $@ $<
 
-obj/resources.o : visualc/resources.rc visualc/tyrian.ico
+obj/resources.o : visualc/resources.rc visualc/tyrian2000.ico
 	@mkdir -p "$(dir $@)"
 	$(WINDRES) --include-dir visualc -i $< -o $@

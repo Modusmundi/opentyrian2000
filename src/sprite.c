@@ -43,6 +43,7 @@ Sprite2_array spriteSheet9;
 Sprite2_array spriteSheet10;
 Sprite2_array spriteSheet11;
 Sprite2_array spriteSheet12;
+Sprite2_array spriteSheetT2000;
 
 void load_sprites_file(unsigned int table, const char *filename)
 {
@@ -819,7 +820,7 @@ void blit_sprite2x2_filter_clip(SDL_Surface *surface, int x, int y, Sprite2_arra
 
 void JE_loadMainShapeTables(const char *filename)
 {
-	enum { SHP_NUM = 12 };
+	enum { SHP_NUM = 13 };
 	
 	File file = dataFileOpen(filename, "rb");
 	if (file.error)
@@ -874,6 +875,11 @@ void JE_loadMainShapeTables(const char *filename)
 	// more player shot sprites
 	spriteSheet12.size = positions[i + 1] - positions[i];
 	JE_loadCompShapesB(&spriteSheet12, &file);
+	i++;
+
+	// tyrian 2000 ship sprites
+	spriteSheetT2000.size = positions[i + 1] - positions[i];
+	JE_loadCompShapesB(&spriteSheetT2000, &file);
 
 	if (file.error)
 	{

@@ -26,6 +26,7 @@
 #include "file.h"
 #include "font.h"
 #include "fonthand.h"
+#include "game_menu.h"
 #include "helptext.h"
 #include "joystick.h"
 #include "keyboard.h"
@@ -955,8 +956,7 @@ void JE_nextEpisode(void)
 {
 	strcpy(lastLevelName, "Completed");
 
-	if (episodeNum == initial_episode_num && !gameHasRepeated && episodeNum != EPISODE_AVAILABLE &&
-	    !isNetworkGame && !constantPlay)
+	if (episodeNum == initial_episode_num && !gameHasRepeated && !isNetworkGame && !constantPlay)
 	{
 		JE_highScoreCheck();
 	}
@@ -1036,6 +1036,7 @@ void JE_initPlayerData(void)
 	superArcadeMode = SA_NONE;
 	superTyrian = false;
 	twoPlayerMode = false;
+	timedBattleMode = false;
 
 	secretHint = (mt_rand() % 3) + 1;
 
@@ -1062,13 +1063,27 @@ void JE_initPlayerData(void)
 
 void JE_sortHighScores(void)
 {
-	JE_byte x;
-
-	temp = 0;
-	for (x = 0; x < 6; x++)
+	T2KHighScoreType tempHiScore;
+	for (int table = 0; table < 20; ++table)
 	{
-		JE_sort();
-		temp += 3;
+		if (t2kHighScores[table][1].score > t2kHighScores[table][0].score)
+		{
+			memcpy(&tempHiScore,             &t2kHighScores[table][0], sizeof(T2KHighScoreType));
+			memcpy(&t2kHighScores[table][0], &t2kHighScores[table][1], sizeof(T2KHighScoreType));
+			memcpy(&t2kHighScores[table][1], &tempHiScore,             sizeof(T2KHighScoreType));
+		}
+		if (t2kHighScores[table][2].score > t2kHighScores[table][1].score)
+		{
+			memcpy(&tempHiScore,             &t2kHighScores[table][1], sizeof(T2KHighScoreType));
+			memcpy(&t2kHighScores[table][1], &t2kHighScores[table][2], sizeof(T2KHighScoreType));
+			memcpy(&t2kHighScores[table][2], &tempHiScore,             sizeof(T2KHighScoreType));
+		}
+		if (t2kHighScores[table][1].score > t2kHighScores[table][0].score)
+		{
+			memcpy(&tempHiScore,             &t2kHighScores[table][0], sizeof(T2KHighScoreType));
+			memcpy(&t2kHighScores[table][0], &t2kHighScores[table][1], sizeof(T2KHighScoreType));
+			memcpy(&t2kHighScores[table][1], &tempHiScore,             sizeof(T2KHighScoreType));
+		}
 	}
 }
 
@@ -1080,8 +1095,8 @@ void JE_highScoreScreen(void)
 	bool restart = true;
 
 	size_t episodeIndex = 0;
-	// Save file only has space for scores for 3 episodes.
-	const size_t episodeCount = 3;
+	// Five episodes, three timed battles
+	const size_t episodeCount = 8;
 
 	const int xCenter = 320 / 2;
 	const int yMenuHeader = 3;
@@ -1090,6 +1105,9 @@ void JE_highScoreScreen(void)
 	const int xRightControl = 213;
 	const int wControl = 24;
 	const int yControls = 179;
+
+	char buffer[64];
+	int boardOnePlayer, boardTwoPlayer;
 
 	for (; ; )
 	{
@@ -1107,45 +1125,67 @@ void JE_highScoreScreen(void)
 		// Restore background and header.
 		memcpy(VGAScreen->pixels, VGAScreen2->pixels, (size_t)VGAScreen->pitch * VGAScreen->h);
 
-		const bool disabled = !episodeAvail[episodeIndex];
+		if (episodeIndex < 5)
+		{
+			snprintf(buffer, sizeof(buffer), "%s", episode_name[episodeIndex + 1]);
+
+			// Regular episode boards
+			boardOnePlayer = 10 + (episodeIndex * 2);
+			boardTwoPlayer = 11 + (episodeIndex * 2);
+		}
+		else
+		{
+			snprintf(buffer, sizeof(buffer), "%s %s", timed_battle_name[0], timed_battle_name[episodeIndex - 4]);
+
+			// Timed Battle boards
+			boardOnePlayer = episodeIndex - 5;
+			boardTwoPlayer = -1;
+		}
 
 		// Draw episode header.
-		drawFontHvShadowAligned(VGAScreen, xCenter, yEpisodeHeader, episode_name[episodeIndex + 1], FONT_NORMAL, ALIGN_CENTER, 15, -3 + (disabled ? -4 : 0), false, 2);
-
-		char buffer[29];
+		drawFontHvShadowAligned(VGAScreen, xCenter, yEpisodeHeader, buffer, FONT_NORMAL, ALIGN_CENTER, 15, -3, false, 2);
 
 		// Draw 1-player scores.
-
 		drawFontHvShadowAligned(VGAScreen, xCenter, 55, miscText[46], FONT_NORMAL, ALIGN_CENTER, 15, -3, false, 2);
 
 		for (Uint8 i = 0; i < 3; ++i)
 		{
 			const int y = 75 + 10 * i;
 
-			const JE_SaveFileType *const saveFile = &saveFiles[episodeIndex * 6 + i];
-			const int rank = MIN(saveFile->highScoreDiff, COUNTOF(difficultyNameB) - 1);
+			if (t2kHighScores[boardOnePlayer][i].difficulty > 9)
+				t2kHighScores[boardOnePlayer][i].difficulty = 0;
 
-			snprintf(buffer, sizeof buffer, "~#%d:~  %d", i + 1, saveFile->highScore1);
+			const int rank = t2kHighScores[boardOnePlayer][i].difficulty;
+			const int score = t2kHighScores[boardOnePlayer][i].score;
+			const char *playerName = t2kHighScores[boardOnePlayer][i].playerName;
+
+			snprintf(buffer, sizeof buffer, "~#%d:~  %d", i + 1, score);
 			JE_textShade(VGAScreen, 20, y, buffer, 15, 0, FULL_SHADE);
-			JE_textShade(VGAScreen, 110, y, saveFile->highScoreName, 15, 2, FULL_SHADE);
+			JE_textShade(VGAScreen, 110, y, playerName, 15, 2, FULL_SHADE);
 			JE_textShade(VGAScreen, 250, y, difficultyNameB[rank], 15, rank + (rank == 0 ? 0 : -1), FULL_SHADE);
 		}
 
 		// Draw 2-player scores.
-
-		drawFontHvShadowAligned(VGAScreen, xCenter, 120, miscText[47], FONT_NORMAL, ALIGN_CENTER, 15, -3, false, 2);
-
-		for (Uint8 i = 0; i < 3; ++i)
+		if (boardTwoPlayer >= 0)
 		{
-			const int y = 135 + 10 * i;
+			drawFontHvShadowAligned(VGAScreen, xCenter, 120, miscText[47], FONT_NORMAL, ALIGN_CENTER, 15, -3, false, 2);
 
-			const JE_SaveFileType *const saveFile = &saveFiles[episodeIndex * 6 + 3 + i];
-			const int rank = MIN(saveFile->highScoreDiff, COUNTOF(difficultyNameB) - 1);
+			for (Uint8 i = 0; i < 3; ++i)
+			{
+				const int y = 135 + 10 * i;
 
-			snprintf(buffer, sizeof buffer, "~#%d:~  %d", i + 1, saveFile->highScore1);
-			JE_textShade(VGAScreen, 20, y, buffer, 15, 0, FULL_SHADE);
-			JE_textShade(VGAScreen, 110, y, saveFile->highScoreName, 15, 2, FULL_SHADE);
-			JE_textShade(VGAScreen, 250, y, difficultyNameB[rank], 15, rank + (rank == 0 ? 0 : -1), FULL_SHADE);
+				if (t2kHighScores[boardTwoPlayer][i].difficulty > 9)
+					t2kHighScores[boardTwoPlayer][i].difficulty = 0;
+
+				const int rank = t2kHighScores[boardTwoPlayer][i].difficulty;
+				const int score = t2kHighScores[boardTwoPlayer][i].score;
+				const char *teamName = t2kHighScores[boardTwoPlayer][i].playerName;
+
+				snprintf(buffer, sizeof buffer, "~#%d:~  %d", i + 1, score);
+				JE_textShade(VGAScreen, 20, y, buffer, 15, 0, FULL_SHADE);
+				JE_textShade(VGAScreen, 110, y, teamName, 15, 2, FULL_SHADE);
+				JE_textShade(VGAScreen, 250, y, difficultyNameB[rank], 15, rank + (rank == 0 ? 0 : -1), FULL_SHADE);
+			}			
 		}
 
 		// Draw paging controls.
@@ -1930,14 +1970,22 @@ void JE_highScoreCheck(void)
 		JE_sortHighScores();
 
 		int p = temp_p;
+		int table = 10 + (initial_episode_num - 1) * 2;
 
-		if (twoPlayerMode)
+		if (timedBattleMode)
+		{
+			// timed battle score is just money
+			temp_score = player[0].cash;
+			table = timeBattleSelection - 1;
+		}
+		else if (twoPlayerMode)
 		{
 			// ask for the highest scorer first
 			if (player[0].cash < player[1].cash)
 				p = (temp_p == 0) ? 1 : 0;
 
 			temp_score = (p == 0) ? player[0].cash : player[1].cash;
+			++table;
 		}
 		else
 		{
@@ -1946,31 +1994,27 @@ void JE_highScoreCheck(void)
 		}
 
 		int slot;
-		const int first_slot = (initial_episode_num - 1) * 6 + (twoPlayerMode ? 3 : 0),
-		          slot_limit = first_slot + 3;
-
-		for (slot = first_slot; slot < slot_limit; ++slot)
+		for (slot = 0; slot < 3; ++slot)
 		{
-			if (temp_score > saveFiles[slot].highScore1)
+			if (temp_score > t2kHighScores[table][slot].score)
 				break;
 		}
 
 		// did you get a high score?
-		if (slot < slot_limit)
+		if (slot < 3)
 		{
 			// shift down old scores
-			for (int i = slot_limit - 1; i > slot; --i)
-			{
-				saveFiles[i].highScore1 = saveFiles[i - 1].highScore1;
-				strcpy(saveFiles[i].highScoreName, saveFiles[i - 1].highScoreName);
-			}
+			for (int i = 2; i > slot; --i)
+				memcpy(&t2kHighScores[table][i], &t2kHighScores[table][i - 1], sizeof(T2KHighScoreType));
 
 			JE_clr256(VGAScreen);
 			JE_showVGA();
 			memcpy(colors, palettes[0], sizeof(colors));
 
-			play_song(33);
+			if (!timedBattleMode) // Doesn't play this music
+				play_song(33);
 
+			// Not part of the above condition
 			{
 				/* Enter Thy name */
 
@@ -1982,6 +2026,10 @@ void JE_highScoreCheck(void)
 
 				strcpy(stemp, "                             ");
 				temp = 0;
+
+				// As astoundingly ugly as this makes the shade below look, this is in fact what Tyrian 2000 does.
+				if (timedBattleMode)
+					JE_loadPic(VGAScreen, 13, false);
 
 				JE_barShade(VGAScreen, 65, 55, 255, 155);
 
@@ -2103,26 +2151,31 @@ void JE_highScoreCheck(void)
 
 				SDL_StopTextInput();
 
-				if (!cancel)
+				// Timed Battle mode doesn't allow cancelling, so we ignore it
+				if (!cancel || timedBattleMode)
 				{
-					saveFiles[slot].highScore1 = temp_score;
-					strcpy(saveFiles[slot].highScoreName, stemp);
-					saveFiles[slot].highScoreDiff = difficultyLevel;
+					t2kHighScores[table][slot].score = temp_score;
+					strcpy(t2kHighScores[table][slot].playerName, stemp);
+					t2kHighScores[table][slot].difficulty = difficultyLevel;
 				}
 
 				fade_black(15);
 				JE_loadPic(VGAScreen, 2, false);
 
 				JE_dString(VGAScreen, JE_fontCenter(miscText[50], FONT_SHAPES), 10, miscText[50], FONT_SHAPES);
-				JE_dString(VGAScreen, JE_fontCenter(episode_name[episodeNum], SMALL_FONT_SHAPES), 35, episode_name[episodeNum], SMALL_FONT_SHAPES);
 
-				for (int i = first_slot; i < slot_limit; ++i)
+				if (timedBattleMode)
+					JE_dString(VGAScreen, JE_fontCenter(timed_battle_name[timeBattleSelection], SMALL_FONT_SHAPES), 35, timed_battle_name[timeBattleSelection], SMALL_FONT_SHAPES);
+				else
+					JE_dString(VGAScreen, JE_fontCenter(episode_name[episodeNum], SMALL_FONT_SHAPES), 35, episode_name[episodeNum], SMALL_FONT_SHAPES);
+
+				for (int i = 0; i < 3; ++i)
 				{
 					if (i != slot)
 					{
-						sprintf(buffer, "~#%d:~  %d", (i - first_slot + 1), saveFiles[i].highScore1);
-						JE_textShade(VGAScreen,  20, ((i - first_slot + 1) * 12) + 65, buffer, 15, 0, FULL_SHADE);
-						JE_textShade(VGAScreen, 150, ((i - first_slot + 1) * 12) + 65, saveFiles[i].highScoreName, 15, 2, FULL_SHADE);
+						sprintf(buffer, "~#%d:~  %d", i+1, t2kHighScores[table][i].score);
+						JE_textShade(VGAScreen,  20, (i * 12) + 65, buffer, 15, 0, FULL_SHADE);
+						JE_textShade(VGAScreen, 150, (i * 12) + 65, t2kHighScores[table][i].playerName, 15, 2, FULL_SHADE);
 					}
 				}
 
@@ -2130,15 +2183,15 @@ void JE_highScoreCheck(void)
 
 				fade_palette(colors, 15, 0, 255);
 
-				sprintf(buffer, "~#%d:~  %d", (slot - first_slot + 1), saveFiles[slot].highScore1);
+				sprintf(buffer, "~#%d:~  %d", slot+1, t2kHighScores[table][slot].score);
 
 				frameCountMax = 6;
 				textGlowFont = TINY_FONT;
 
 				textGlowBrightness = 10;
-				JE_outTextGlow(VGAScreenSeg,  20, (slot - first_slot + 1) * 12 + 65, buffer);
+				JE_outTextGlow(VGAScreenSeg,  20, (slot * 12) + 65, buffer);
 				textGlowBrightness = 10;
-				JE_outTextGlow(VGAScreenSeg, 150, (slot - first_slot + 1) * 12 + 65, saveFiles[slot].highScoreName);
+				JE_outTextGlow(VGAScreenSeg, 150, (slot * 12) + 65, t2kHighScores[table][slot].playerName);
 				textGlowBrightness = 10;
 				JE_outTextGlow(VGAScreenSeg, JE_fontCenter(miscText[4], TINY_FONT), 180, miscText[4]);
 
@@ -2314,39 +2367,9 @@ void JE_SFCodes(JE_byte playerNum_, JE_integer PX_, JE_integer PY_, JE_integer m
 	}
 }
 
-void JE_sort(void)
-{
-	JE_byte a, b;
-
-	for (a = 0; a < 2; a++)
-	{
-		for (b = a + 1; b < 3; b++)
-		{
-			if (saveFiles[temp + a].highScore1 < saveFiles[temp + b].highScore1)
-			{
-				JE_longint tempLI;
-				char tempStr[30];
-				JE_byte tempByte;
-
-				tempLI = saveFiles[temp + a].highScore1;
-				saveFiles[temp + a].highScore1 = saveFiles[temp + b].highScore1;
-				saveFiles[temp + b].highScore1 = tempLI;
-
-				strcpy(tempStr, saveFiles[temp + a].highScoreName);
-				strcpy(saveFiles[temp + a].highScoreName, saveFiles[temp + b].highScoreName);
-				strcpy(saveFiles[temp + b].highScoreName, tempStr);
-
-				tempByte = saveFiles[temp + a].highScoreDiff;
-				saveFiles[temp + a].highScoreDiff = saveFiles[temp + b].highScoreDiff;
-				saveFiles[temp + b].highScoreDiff = tempByte;
-			}
-		}
-	}
-}
-
 void JE_playCredits(void)
 {
-	char credstr[131][65 + 1];
+	char credstr[126][65 + 1];
 
 	JE_byte currentpic = 0, fade = 0;
 	JE_shortint fadechg = 1;
@@ -2597,6 +2620,14 @@ void JE_endLevelAni(void)
 		JE_outTextGlow(VGAScreenSeg, 30, 50, tempStr);
 	}
 
+	if (timedBattleMode)
+	{
+		x = (levelTimerCountdown / 10) * 100;
+		sprintf(tempStr, "%s %d", miscTextB[6], x);
+		JE_outTextGlow(VGAScreenSeg, 40, 75, tempStr);
+		player[0].cash += x;
+	}
+
 	temp = (totalEnemy == 0) ? 0 : roundf(enemyKilled * 100 / totalEnemy);
 	sprintf(tempStr, "%s %d%%", miscText[63-1], temp);
 	JE_outTextGlow(VGAScreenSeg, 40, 90, tempStr);
@@ -2604,7 +2635,43 @@ void JE_endLevelAni(void)
 	if (!constantPlay)
 		editorLevel += temp / 5;
 
-	if (!onePlayerAction && !twoPlayerMode)
+	if (timedBattleMode)
+	{
+		for (temp = 1; temp <= *player[0].lives; temp++)
+		{
+			JE_playSampleNum(S_ITEM);
+			x = 20 + 15 * temp;
+			y = 115;
+
+			for (i = -15; i <= 10; i++)
+			{
+				setFrameCount(frameCountMax);
+
+				blit_sprite_hv(VGAScreenSeg, x, y, OPTION_SHAPES, 46, 0x9, i);
+
+				JE_showVGA();
+
+				if (waitUntilGetInputOrElapsed())
+					frameCountMax = 0;
+			}
+			for (i = 10; i >= 0; i--)
+			{
+				setFrameCount(frameCountMax);
+
+				blit_sprite_hv(VGAScreenSeg, x, y, OPTION_SHAPES, 46, 0x9, i);
+
+				JE_showVGA();
+
+				if (waitUntilGetInputOrElapsed())
+					frameCountMax = 0;
+			}
+		}
+		x = *player[0].lives * 1000;
+		sprintf(tempStr, "%s %d", miscTextB[7], x);
+		JE_outTextGlow(VGAScreenSeg, 120, 120, tempStr);
+		player[0].cash += x;
+	}
+	else if (!onePlayerAction && !twoPlayerMode)
 	{
 		JE_outTextGlow(VGAScreenSeg, 30, 120, miscText[4-1]);   /*Cubes*/
 
@@ -2794,8 +2861,8 @@ void JE_operation(JE_byte slot)
 				    mouseInput.y > 123 && mouseInput.y < 149)
 				{
 					quit = true;
-					JE_saveGame(slot, stemp);
-					JE_playSampleNum(S_SELECT);
+					if (JE_saveRequest(slot, stemp))
+						JE_saveGame(slot, stemp);
 				}
 				else if (mouseInput.x > 151 && mouseInput.x < 237 &&
 				         mouseInput.y > 123 && mouseInput.y < 149)
@@ -2823,8 +2890,8 @@ void JE_operation(JE_byte slot)
 						break;
 					case SDL_SCANCODE_RETURN:
 						quit = true;
-						JE_saveGame(slot, stemp);
-						JE_playSampleNum(S_SELECT);
+						if (JE_saveRequest(slot, stemp))
+							JE_saveGame(slot, stemp);
 						break;
 					default:
 						break;
@@ -2853,7 +2920,11 @@ void JE_inGameDisplays(void)
 	for (uint i = 0; i < ((twoPlayerMode && !galagaMode) ? 2 : 1); ++i)
 	{
 		snprintf(tempstr, sizeof(tempstr), "%lu", player[i].cash);
-		JE_textShade(VGAScreen, 30 + 200 * i, 175, tempstr, 2, 4, FULL_SHADE);
+
+		if (smoothies[6-1])
+			JE_textShade(VGAScreen, 30 + 200 * i, 175, tempstr, 8, 8, FULL_SHADE);
+		else
+			JE_textShade(VGAScreen, 30 + 200 * i, 175, tempstr, 2, 4, FULL_SHADE);
 	}
 
 	/*Special Weapon?*/
@@ -3484,9 +3555,10 @@ redo:
 				/* mouse input */
 				if ((inputDevice == 0 || inputDevice == 2) && has_mouse)
 				{
-					button[0] |= (mouseButtonsDown & SDL_BUTTON_LMASK) != 0;
-					button[1] |= (mouseButtonsDown & SDL_BUTTON_RMASK) != 0;
-					button[2] |= (mouseButtonsDown & (mouse_has_three_buttons ? SDL_BUTTON_MMASK : SDL_BUTTON_RMASK)) != 0;
+					button[0] |= mouse_pressed[0];
+					button[1] |= mouse_pressed[1];
+					button[2] |= mouse_pressed[2];
+					button[3] |= mouse_pressed[3];
 
 					Sint32 mouseXR;
 					Sint32 mouseYR;
@@ -4036,7 +4108,7 @@ redo:
 					{
 						shotMultiPos[SHOT_REAR] = 0;
 
-						if (superArcadeMode != SA_NONE && superArcadeMode <= SA_NORTSHIPZ)
+						if (superArcadeMode != SA_NONE && superArcadeMode <= SA_LASTSHIP)
 						{
 							shotMultiPos[SHOT_SPECIAL] = 0;
 							shotMultiPos[SHOT_SPECIAL2] = 0;
@@ -4343,7 +4415,8 @@ redo:
 								}
 								else  // has infinite ammo
 								{
-									if (button[0] || button[1 + i])
+									// Tyrian 2000: weapons with charge stages do not auto-fire
+									if ((button[0] && !this_option->pwr) || button[1 + i])
 									{
 										b = player_shot_create(this_option->wport, shot_i, this_player->sidekick[i].x, this_player->sidekick[i].y, *mouseX_, *mouseY_, this_option->wpnum + this_player->sidekick[i].charge, playerNum_);
 
@@ -4545,11 +4618,11 @@ void JE_playerCollide(Player *this_player, JE_byte playerNum_)
 							shotRepeat[SHOT_SPECIAL2] = 0;
 
 							if (isNetworkGame)
-								snprintf(tempStr, sizeof tempStr, "%s %s %s", JE_getName(1), miscTextB[4-1], special[evalue - 32100].name);
+								snprintf(tempStr, sizeof(tempStr), "%s %s %s", JE_getName(1), miscTextB[4-1], special[evalue - 32100].name);
 							else if (twoPlayerMode)
-								sprintf(tempStr, "%s %s", miscText[43-1], special[evalue - 32100].name);
+								snprintf(tempStr, sizeof(tempStr), "%s %s", miscText[43-1], special[evalue - 32100].name);
 							else
-								sprintf(tempStr, "%s %s", miscText[64-1], special[evalue - 32100].name);
+								snprintf(tempStr, sizeof(tempStr), "%s %s", miscText[64-1], special[evalue - 32100].name);
 							JE_drawTextWindow(tempStr);
 							soundQueue[7] = S_POWERUP;
 							enemyAvail[z] = 1;
@@ -4561,9 +4634,9 @@ void JE_playerCollide(Player *this_player, JE_byte playerNum_)
 						{
 							enemyAvail[z] = 1;
 							if (isNetworkGame)
-								snprintf(tempStr, sizeof tempStr, "%s %s %s", JE_getName(2), miscTextB[4-1], options[evalue - 32000].name);
+								snprintf(tempStr, sizeof(tempStr), "%s %s %s", JE_getName(2), miscTextB[4-1], options[evalue - 32000].name);
 							else
-								sprintf(tempStr, "%s %s", miscText[44-1], options[evalue - 32000].name);
+								snprintf(tempStr, sizeof(tempStr), "%s %s", miscText[44-1], options[evalue - 32000].name);
 							JE_drawTextWindow(tempStr);
 
 							// if picked up a different sidekick than player already has, then reset sidekicks to least powerful, else power them up
@@ -4589,7 +4662,7 @@ void JE_playerCollide(Player *this_player, JE_byte playerNum_)
 						else if (onePlayerAction)
 						{
 							enemyAvail[z] = 1;
-							sprintf(tempStr, "%s %s", miscText[64-1], options[evalue - 32000].name);
+							snprintf(tempStr, sizeof(tempStr), "%s %s", miscText[64-1], options[evalue - 32000].name);
 							JE_drawTextWindow(tempStr);
 
 							for (uint i = 0; i < COUNTOF(player[0].items.sidekick); ++i)
@@ -4609,9 +4682,9 @@ void JE_playerCollide(Player *this_player, JE_byte playerNum_)
 						if (playerNum_ == 2)
 						{
 							if (isNetworkGame)
-								snprintf(tempStr, sizeof tempStr, "%s %s %s", JE_getName(2), miscTextB[4-1], weaponPort[evalue - 31000].name);
+								snprintf(tempStr, sizeof(tempStr), "%s %s %s", JE_getName(2), miscTextB[4-1], weaponPort[evalue - 31000].name);
 							else
-								sprintf(tempStr, "%s %s", miscText[44-1], weaponPort[evalue - 31000].name);
+								snprintf(tempStr, sizeof(tempStr), "%s %s", miscText[44-1], weaponPort[evalue - 31000].name);
 							JE_drawTextWindow(tempStr);
 							player[1].items.weapon[REAR_WEAPON].id = evalue - 31000;
 							shotMultiPos[SHOT_REAR] = 0;
@@ -4620,7 +4693,7 @@ void JE_playerCollide(Player *this_player, JE_byte playerNum_)
 						}
 						else if (onePlayerAction)
 						{
-							sprintf(tempStr, "%s %s", miscText[64-1], weaponPort[evalue - 31000].name);
+							snprintf(tempStr, sizeof(tempStr), "%s %s", miscText[64-1], weaponPort[evalue - 31000].name);
 							JE_drawTextWindow(tempStr);
 							player[0].items.weapon[REAR_WEAPON].id = evalue - 31000;
 							shotMultiPos[SHOT_REAR] = 0;
@@ -4636,9 +4709,9 @@ void JE_playerCollide(Player *this_player, JE_byte playerNum_)
 						if (playerNum_ == 1 && twoPlayerMode)
 						{
 							if (isNetworkGame)
-								snprintf(tempStr, sizeof tempStr, "%s %s %s", JE_getName(1), miscTextB[4-1], weaponPort[evalue - 30000].name);
+								snprintf(tempStr, sizeof(tempStr), "%s %s %s", JE_getName(1), miscTextB[4-1], weaponPort[evalue - 30000].name);
 							else
-								sprintf(tempStr, "%s %s", miscText[43-1], weaponPort[evalue - 30000].name);
+								snprintf(tempStr, sizeof(tempStr), "%s %s", miscText[43-1], weaponPort[evalue - 30000].name);
 							JE_drawTextWindow(tempStr);
 							player[0].items.weapon[FRONT_WEAPON].id = evalue - 30000;
 							shotMultiPos[SHOT_FRONT] = 0;
@@ -4647,7 +4720,7 @@ void JE_playerCollide(Player *this_player, JE_byte playerNum_)
 						}
 						else if (onePlayerAction)
 						{
-							sprintf(tempStr, "%s %s", miscText[64-1], weaponPort[evalue - 30000].name);
+							snprintf(tempStr, sizeof(tempStr), "%s %s", miscText[64-1], weaponPort[evalue - 30000].name);
 							JE_drawTextWindow(tempStr);
 							player[0].items.weapon[FRONT_WEAPON].id = evalue - 30000;
 							shotMultiPos[SHOT_FRONT] = 0;
@@ -4717,9 +4790,9 @@ void JE_playerCollide(Player *this_player, JE_byte playerNum_)
 					else if (evalue == -1)  // got front weapon powerup
 					{
 						if (isNetworkGame)
-							snprintf(tempStr, sizeof tempStr, "%s %s %s", JE_getName(1), miscTextB[4-1], miscText[45-1]);
+							snprintf(tempStr, sizeof(tempStr), "%s %s %s", JE_getName(1), miscTextB[4-1], miscText[45-1]);
 						else if (twoPlayerMode)
-							sprintf(tempStr, "%s %s", miscText[43-1], miscText[45-1]);
+							snprintf(tempStr, sizeof(tempStr), "%s %s", miscText[43-1], miscText[45-1]);
 						else
 							strcpy(tempStr, miscText[45-1]);
 						JE_drawTextWindow(tempStr);
@@ -4730,9 +4803,9 @@ void JE_playerCollide(Player *this_player, JE_byte playerNum_)
 					else if (evalue == -2)  // got rear weapon powerup
 					{
 						if (isNetworkGame)
-							snprintf(tempStr, sizeof tempStr, "%s %s %s", JE_getName(2), miscTextB[4-1], miscText[46-1]);
+							snprintf(tempStr, sizeof(tempStr), "%s %s %s", JE_getName(2), miscTextB[4-1], miscText[46-1]);
 						else if (twoPlayerMode)
-							sprintf(tempStr, "%s %s", miscText[44-1], miscText[46-1]);
+							snprintf(tempStr, sizeof(tempStr), "%s %s", miscText[44-1], miscText[46-1]);
 						else
 							strcpy(tempStr, miscText[46-1]);
 						JE_drawTextWindow(tempStr);

@@ -18,6 +18,7 @@
  */
 #include "keyboard.h"
 
+#include "config.h"
 #include "joystick.h"
 #include "mouse.h"
 #include "network.h"
@@ -47,6 +48,7 @@ static size_t keyboardInputsCount;
 Sint32 mouseX;
 Sint32 mouseY;
 Uint8 mouseButtonsDown;
+JE_boolean mouse_pressed[4] = {false, false, false, false};
 
 static MouseInput mouseInputs[4];
 static size_t mouseInputsFront;
@@ -354,12 +356,47 @@ void handleSdlEvents(void)
 				mouseButtonsDown |= SDL_BUTTON(ev.button.button);
 
 				mouseInactive = false;
-				break;
 
+				// fall through
 			case SDL_MOUSEBUTTONUP:
-				mapWindowPointToScreen(&ev.button.x, &ev.button.y);
+				if (ev.type == SDL_MOUSEBUTTONUP)
+				{
+					mapWindowPointToScreen(&ev.button.x, &ev.button.y);
 
-				mouseButtonsDown &= ~SDL_BUTTON(ev.button.button);
+					mouseButtonsDown &= ~SDL_BUTTON(ev.button.button);
+				}
+
+				const bool mousedown = ev.type == SDL_MOUSEBUTTONDOWN;
+
+				int whichMB = -1;
+				switch (ev.button.button)
+				{
+					case SDL_BUTTON_LEFT:   whichMB = 0; break;
+					case SDL_BUTTON_RIGHT:  whichMB = 1; break;
+					case SDL_BUTTON_MIDDLE: whichMB = 2; break;
+				}
+				if (whichMB < 0)
+					break;
+
+				switch (mouseSettings[whichMB])
+				{
+					case 1: // Fire Main Weapons
+						mouse_pressed[0] = mousedown;
+						break;
+					case 2: // Fire Left Sidekick
+						mouse_pressed[1] = mousedown;
+						break;
+					case 3: // Fire Right Sidekick
+						mouse_pressed[2] = mousedown;
+						break;
+					case 4: // Fire BOTH Sidekicks
+						mouse_pressed[1] = mousedown;
+						mouse_pressed[2] = mousedown;
+						break;
+					case 5: // Change Rear Mode
+						mouse_pressed[3] = mousedown;
+						break;
+				}
 				break;
 
 			case SDL_QUIT:
